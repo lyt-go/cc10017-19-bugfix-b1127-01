@@ -11,6 +11,8 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
+│   ├── src/views/OwnershipView.vue      土样归属核验工作台
+│   ├── src/views/SoilSampleDetail.vue   土样详情 / 回执 / 送检接件
 │   ├── src/data/modules.ts              18个业务模块配置
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
@@ -18,6 +20,7 @@
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
 │   ├── app/services/base.py     共享服务骨架
+│   ├── app/services/ownership.py 归属核验、回执与送检单领域逻辑
 │   └── app/store.py          内存数据仓库与示例数据
 ├── .gitignore
 └── docker-compose.yml
@@ -69,8 +72,36 @@ npm run dev
 | 仪器标定 | `equipment_calib` | 标定记录 | 仪器名称、仪器编号、标定日期 |
 | 数据归档 | `data_archive` | 归档档案 | 归档对象、归档类型、数据量 |
 
+## 土样归属核验与送检接件
+
+钻孔编号只在单个工程内唯一：两个工程可以各自登记 `ZK-A1`。因此土样、试验、
+地层等跨模块关联一律使用 `工程编号 + 钻孔编号`（`归属钻孔键`，如 `PROJ-0002/ZK-A1`），
+不能只按孔号关联。
+
+- 归属只来自可核的取样关系：`sampling_record` 中登记、且指向真实工程/钻孔的
+  原始采样记录或样品交接单。土样行上的“所属项目”只是核验后的展示缓存。
+- 只有旧孔号、没有凭据的历史留样标记为“缺证”，可原号调阅（
+  `GET /api/ownership/unverified`），但不会被任一工程直接领取，也不会伪造工程关系。
+- `ownership_receipt`（归属核对回执）记录实际核验的工程、该笔接件是否仍可办理、
+  补证后原回执是否可续办，以及唯一正式接件对应的送检编号。
+- `test_delivery`（送检单）每件样品任一时刻最多一笔有效接件；并发送检/接件由
+  `OWNERSHIP_LOCK` 串行化，重复请求只会有第一笔成功。
+
+相关接口：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/ownership/projects` | 按工程列出钻孔与已核验归属的土样 |
+| GET | `/api/ownership/samples/{id}` | 样品详情：归属、回执、送检单 |
+| GET | `/api/ownership/unverified` | 缺证/待核验样品清单 |
+| GET | `/api/ownership/old-hole/{hole_no}` | 按旧孔号原号调阅，不判定归属 |
+| POST | `/api/soil_sample/{id}/actions` | 动作：`归属核对`、`复核通知`、`送检登记`、`接收样品`、`补采样记录` |
+
+送检动作的 `values` 可带 `申请工程`（申请方声称的工程）。若与实际核验工程不一致，
+回执直接拒绝，且该回执不会被下一笔送检复用。
+
 ## 约定
 
 - 全部模块共享前端工作台和一套资源路由。各模块的业务规则位于 `backend/app/services/`。
-- 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
+- 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message, entry }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。

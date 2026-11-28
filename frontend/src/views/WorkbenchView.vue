@@ -50,6 +50,14 @@
           <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
           <td>{{ row.status }}</td>
           <td class="row-actions">
+            <RouterLink
+              v-if="meta.key === 'soil_sample'"
+              class="link"
+              :to="`/soil_sample/${row.id}`"
+              :data-testid="`detail-${row.id}`"
+            >
+              查看详情
+            </RouterLink>
             <button
               v-for="action in meta.actions"
               :key="action"

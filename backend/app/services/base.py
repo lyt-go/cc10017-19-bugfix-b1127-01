@@ -14,6 +14,12 @@ class BaseModuleService:
     STATUS_ORDER: list[str] = []
     ACTION_RULES: dict[str, str] = {}
     NEGATIVE_ACTIONS: list[str] = []
+    EXTRA_FILTER_FIELDS: list[str] = []
+
+    @property
+    def filter_fields(self) -> list[str]:
+        """可参与查询的字段；默认与列表列一致，领域服务可补充派生字段。"""
+        return [*self.LIST_FIELDS, *self.EXTRA_FILTER_FIELDS]
 
     def list_entries(
         self,
@@ -59,7 +65,13 @@ class BaseModuleService:
         rows.append(entry)
         return entry, []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def run_action(
+        self,
+        entry_id: int,
+        action: str,
+        values: dict[str, Any] | None = None,
+        remark: str | None = None,
+    ) -> tuple[dict[str, Any] | None, str]:
         entry = store.find(self.MODULE, entry_id)
         if entry is None:
             return None, f"{self.ENTITY} {entry_id} 不存在或已归档"

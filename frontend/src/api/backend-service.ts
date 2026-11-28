@@ -29,11 +29,56 @@ export async function runAction(
   key: string,
   id: number,
   action: string,
+  values: Record<string, string> = {},
 ): Promise<ActionResult> {
   const response = await request(`/api/${key}/${id}/actions`, {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify({ action, values }),
   })
+  return await response.json()
+}
+
+export type OwnershipProject = {
+  项目编号: string
+  项目名称: string
+  钻孔: {
+    钻孔编号: string
+    归属钻孔键: string
+    '钻孔深度(m)': string
+    status: string
+    土样: {
+      样品ID: number
+      样品编号: string
+      归属状态: string
+      所属项目: string
+      归属钻孔键: string
+      可送检: boolean
+      回执: { 回执编号: string; 核验状态: string; 是否可办理: boolean } | null
+      送检单: { 送检编号: string; 状态: string } | null
+    }[]
+  }[]
+}
+
+export async function loadOwnershipProjects(): Promise<{ projects: OwnershipProject[] }> {
+  const response = await request('/api/ownership/projects')
+  if (!response.ok) throw new Error('归属工作台读取失败')
+  return await response.json()
+}
+
+export type UnverifiedSample = {
+  样品ID: number
+  样品编号: string
+  旧孔号: string
+  取样钻孔: string
+  归属状态: string
+  候选工程: string[]
+  说明: string
+  回执: { 回执编号: string; 核验状态: string } | null
+}
+
+export async function loadUnverifiedSamples(): Promise<{ items: UnverifiedSample[]; total: number }> {
+  const response = await request('/api/ownership/unverified')
+  if (!response.ok) throw new Error('缺证样品读取失败')
   return await response.json()
 }
 
